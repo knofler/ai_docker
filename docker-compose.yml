@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # AI Chatbot Backend Service
+  ai_chatbot:
+    build:
+      context: ../ai_chatbot
+      dockerfile: Dockerfile
+    volumes:
+      - ../ai_chatbot:/app
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017/ai_chatbot
+      - FLASK_HOST=0.0.0.0
+      - FLASK_PORT=5000
+      - FLASK_DEBUG=True  # Enable debug mode for hot reloading
+      - FLASK_ENV=development
+      - PYTHONUNBUFFERED=1  # Ensures Python output is sent straight to the terminal
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongodb
+    networks:
+      - ai_network
+
+  # Next.js Frontend Service
+  ai_spa:
+    build:
+      context: ../ai_spa
+      dockerfile: Dockerfile
+      target: development  # Use the development target
+    volumes:
+      - ../ai_spa:/app
+      - /app/node_modules  # Prevents the node_modules from being overwritten
+      - /app/.next  # Prevents the .next directory from being overwritten
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5000
+      - NODE_ENV=development  # Set Node environment to development
+    ports:
+      - "4000:3000"
+    command: npm run dev  # Use development server instead of production
+    depends_on:
+      - ai_chatbot
+    networks:
+      - ai_network
+
+  # MongoDB Service
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27040:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - ai_network
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  ai_network:
+    driver: bridge

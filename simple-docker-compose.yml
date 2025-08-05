@@ -1,0 +1,64 @@
+version: '3'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - ai_network
+
+  # Python Flask Backend
+  ai_chatbot:
+    build:
+      context: ../ai_chatbot
+      dockerfile: Dockerfile
+    container_name: ai_chatbot
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_APP=app.py
+      - FLASK_DEBUG=True
+      - FLASK_ENV=development
+      - PYTHONUNBUFFERED=1
+      - MONGO_URI=mongodb://mongodb:27017/ai_chatbot
+    volumes:
+      - ../ai_chatbot:/app
+    depends_on:
+      - mongodb
+    networks:
+      - ai_network
+    
+  # Simple Next.js Frontend with create-next-app
+  ai_spa:
+    image: node:16-alpine
+    container_name: ai_spa
+    working_dir: /app
+    command: >
+      sh -c "
+        if [ ! -d '/app/node_modules' ]; then
+          echo 'Setting up Next.js app...' &&
+          npm init -y &&
+          npm install --save next@12.3.4 react@17.0.2 react-dom@17.0.2 &&
+          mkdir -p pages &&
+          echo 'export default function Home() { return <div><h1>AI Chatbot UI</h1><p>Simple Next.js app that works!</p><div style={{marginTop: 20}}><a href=\"http://localhost:5000\">Go to Flask Backend</a></div></div> }' > pages/index.js &&
+          echo 'module.exports = { reactStrictMode: true }' > next.config.js
+        fi &&
+        npx next dev"
+    ports:
+      - "4000:3000"
+    volumes:
+      - nextjs_data:/app
+    networks:
+      - ai_network
+
+networks:
+  ai_network:
+
+volumes:
+  mongodb_data:
+  nextjs_data:
